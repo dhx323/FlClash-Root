@@ -1,0 +1,5 @@
+upstream_repo=https://github.com/chen08209/FlClash
+upstream_tag=v0.9.5
+upstream_commit=deba70d80d2af509171f9c6465de9d14719f0399
+submodule_clash_meta=fea29264f541cba170bb8b7dda84697aa1dbcc3b
+submodule_prism_ui=cae9a43572bddb9b20b9350ef7fde3f434a758c7
