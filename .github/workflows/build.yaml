@@ -73,7 +73,7 @@ jobs:
 
       - name: Test the Root daemon
         run: |
-          cargo test --locked --manifest-path services/helper/Cargo.toml service::android:: \
+          cargo test --locked --manifest-path services/helper/Cargo.toml service::android:: -- \
             --skip service::android::core_supervisor::tests::
 
       - name: Install Flutter test dependencies
