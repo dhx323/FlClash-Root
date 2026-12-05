@@ -1,6 +1,7 @@
 package core
 
 import (
+	"os"
 	"runtime"
 	"runtime/debug"
 	"sync"
@@ -141,5 +142,24 @@ func handleGetMemoryStats() MemoryStats {
 		HeapIdle:     stats.HeapIdle - stats.HeapReleased,
 		StackInuse:   stats.StackInuse,
 		RuntimeOther: stats.MSpanInuse + stats.MCacheInuse + stats.BuckHashSys + stats.GCSys + stats.OtherSys,
+	}
+}
+
+func countOpenFds() int {
+	entries, err := os.ReadDir("/proc/self/fd")
+	if err != nil {
+		return -1
+	}
+	return len(entries)
+}
+
+func handleGetRuntimeDiagnostics() RuntimeDiagnostics {
+	return RuntimeDiagnostics{
+		Goroutines:      runtime.NumGoroutine(),
+		OpenFds:         countOpenFds(),
+		DelayInflight:   delayInflightCount.Load(),
+		DelayDedupHits:  delayDedupHits.Load(),
+		DelayCacheHits:  delayCacheHits.Load(),
+		DelayTotalCalls: delayTotalCalls.Load(),
 	}
 }

@@ -28,6 +28,21 @@ func isElevated() bool {
 	return os.Geteuid() == 0 && realUid != 0
 }
 
+func resolveReclaimOwner(homeDir string) (int, int, bool) {
+	if isElevated() {
+		return realUid, realGid, true
+	}
+	if os.Geteuid() == 0 && os.Getenv("FLCLASH_ANDROID_ROOT") == "1" && homeDir != "" {
+		info, err := os.Lstat(homeDir)
+		if err == nil && info.IsDir() {
+			if stat, ok := info.Sys().(*syscall.Stat_t); ok && stat != nil && stat.Uid != 0 {
+				return int(stat.Uid), int(stat.Gid), true
+			}
+		}
+	}
+	return 0, 0, false
+}
+
 func canReclaim(homeDir string, uid int) bool {
 	if homeDir == "" {
 		return false
@@ -130,16 +145,17 @@ func reclaimEntry(target reclaimTarget, uid int, gid int) (bool, error) {
 }
 
 func reclaimOwnership(homeDir string) {
-	if !isElevated() {
+	uid, gid, ok := resolveReclaimOwner(homeDir)
+	if !ok {
 		return
 	}
-	targets := collectReclaimTargets(homeDir, realUid)
+	targets := collectReclaimTargets(homeDir, uid)
 	if len(targets) == 0 {
 		return
 	}
 	reclaimed := 0
 	for _, target := range targets {
-		ok, err := reclaimEntry(target, realUid, realGid)
+		ok, err := reclaimEntry(target, uid, gid)
 		if err != nil {
 			if !errors.Is(err, fs.ErrNotExist) {
 				log.Warnln("[APP] reclaim %s: %v", target.path, err)
@@ -147,26 +163,52 @@ func reclaimOwnership(homeDir string) {
 			continue
 		}
 		if ok {
+			copySelinuxLabel(homeDir, target.path)
 			reclaimed++
 		}
 	}
 	log.Infoln("[APP] reclaimed %d of %d elevated entries under %s", reclaimed, len(targets), homeDir)
 }
 
-func reclaimDirOwnership(path string) {
+func reclaimPathNow(path string) {
 	homeDir, _ := reclaimHomeDir.Load().(string)
-	if !isElevated() || !canReclaim(homeDir, realUid) {
+	uid, gid, ok := resolveReclaimOwner(homeDir)
+	if !ok || path == "" {
 		return
 	}
 	info, err := os.Lstat(path)
-	if err != nil || !info.IsDir() || !shouldReclaimEntry(info, realUid) {
+	if err != nil {
 		return
 	}
-	stat := info.Sys().(*syscall.Stat_t)
-	target := reclaimTarget{path: path, dev: uint64(stat.Dev), ino: uint64(stat.Ino)}
-	if _, err := reclaimEntry(target, realUid, realGid); err != nil {
-		log.Warnln("[APP] reclaim %s: %v", path, err)
+	if stat, ok := info.Sys().(*syscall.Stat_t); ok && isReclaimableStat(stat, uid) {
+		target := reclaimTarget{path: path, dev: uint64(stat.Dev), ino: uint64(stat.Ino)}
+		if _, err := reclaimEntry(target, uid, gid); err != nil {
+			if !errors.Is(err, fs.ErrNotExist) {
+				log.Warnln("[APP] reclaim %s: %v", path, err)
+			}
+		}
 	}
+	copySelinuxLabel(homeDir, path)
+}
+
+func reclaimDirOwnership(path string) {
+	homeDir, _ := reclaimHomeDir.Load().(string)
+	uid, gid, ok := resolveReclaimOwner(homeDir)
+	if !ok || !canReclaim(homeDir, uid) {
+		return
+	}
+	info, err := os.Lstat(path)
+	if err != nil || !info.IsDir() {
+		return
+	}
+	if shouldReclaimEntry(info, uid) {
+		stat := info.Sys().(*syscall.Stat_t)
+		target := reclaimTarget{path: path, dev: uint64(stat.Dev), ino: uint64(stat.Ino)}
+		if _, err := reclaimEntry(target, uid, gid); err != nil {
+			log.Warnln("[APP] reclaim %s: %v", path, err)
+		}
+	}
+	copySelinuxLabel(homeDir, path)
 }
 
 func initOwnership(homeDir string) {
@@ -175,10 +217,10 @@ func initOwnership(homeDir string) {
 }
 
 func scheduleReclaimOwnership() {
-	if !isElevated() {
+	homeDir, _ := reclaimHomeDir.Load().(string)
+	if _, _, ok := resolveReclaimOwner(homeDir); !ok {
 		return
 	}
-	homeDir, _ := reclaimHomeDir.Load().(string)
 	if homeDir == "" {
 		return
 	}

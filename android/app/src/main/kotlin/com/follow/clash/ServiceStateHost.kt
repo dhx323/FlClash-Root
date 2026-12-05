@@ -1,18 +1,12 @@
 package com.follow.clash
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.net.VpnService
-import android.os.Build
-import androidx.core.content.ContextCompat
 import com.follow.clash.common.GlobalState
+import com.follow.clash.models.NotificationParams
 import com.follow.clash.models.SharedState
+import com.follow.clash.models.VpnOptions
 import com.follow.clash.plugins.AppPlugin
 import com.follow.clash.plugins.ServicePlugin
 import com.follow.clash.plugins.TilePlugin
-import com.follow.clash.service.ServiceConfig
-import com.follow.clash.service.models.NotificationParams
-import com.follow.clash.service.models.VpnOptions
 import io.flutter.embedding.engine.FlutterEngine
 import kotlinx.coroutines.CoroutineScope
 
@@ -21,10 +15,6 @@ internal data class ServiceRuntime(
     val startedAtMillis: Long,
 )
 
-/**
- * The machine owns the arbitration and the transitions; this is only the part that cannot run on a
- * plain JVM, so unit tests can drive the state machine with an in-memory implementation.
- */
 internal interface ServiceStateHost {
     val scope: CoroutineScope
     val runtime: ServiceRuntime?
@@ -102,22 +92,16 @@ internal object AndroidServiceStateHost : ServiceStateHost {
 
     override fun showToast(message: String) = GlobalState.application.showToast(message)
 
-    override fun updateNotificationParams(params: NotificationParams) =
-        ServiceConfig.updateNotificationParams(params)
+    override fun updateNotificationParams(params: NotificationParams) {}
 
-    override fun updateMitm(enabled: Boolean) = ServiceConfig.updateMitm(enabled)
+    override fun updateMitm(enabled: Boolean) {}
 
     override fun loadSharedState(): SharedState = GlobalState.application.sharedState
 
-    override fun isVpnPermissionGranted(): Boolean =
-        VpnService.prepare(GlobalState.application) == null
+    // Root Native TUN never requests Android VpnService permission.
+    override fun isVpnPermissionGranted(): Boolean = true
 
-    override fun isLocalNetworkPermissionGranted(): Boolean =
-        sdkInt < Build.VERSION_CODES.CINNAMON_BUN ||
-            ContextCompat.checkSelfPermission(
-                GlobalState.application,
-                Manifest.permission.ACCESS_LOCAL_NETWORK,
-            ) == PackageManager.PERMISSION_GRANTED
+    override fun isLocalNetworkPermissionGranted(): Boolean = true
 
     override fun tile(): TileGateway? = flutterEngine?.plugin<TilePlugin>()?.let { plugin ->
         TileGateway(plugin::handleStart)

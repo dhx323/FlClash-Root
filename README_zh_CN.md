@@ -17,6 +17,14 @@
 
 </div>
 
+## FlClash Root Edition
+
+这是面向 Android ARM64 的 FlClash 修改版，配合 KernelSU 模块使用原生 TUN。在 [FlClash Root Edition Releases](https://github.com/dhx323/FlClash-Root/releases) 下载 APK 和模块 ZIP。在已安装 KernelSU 的 ARM64 设备上安装 APK，再通过管理器安装 ZIP，重启后加载模块。
+
+本项目基于 [FlClash v0.9.5](https://github.com/chen08209/FlClash/tree/deba70d8)。感谢原作者 [chen08209](https://github.com/chen08209) 和所有 FlClash 贡献者开发并维护原作。
+
+在仓库根目录运行 `bash scripts/build_all.sh` 可构建 APK 和模块 ZIP。
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="snapshots/preview-dark.png">

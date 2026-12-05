@@ -101,6 +101,38 @@ func handleGetProxies() ProxiesData {
 	return ProxiesData{All: names, Proxies: views}
 }
 
+func handleGetProxyTopology() map[string]ProxyTopologyNode {
+	proxies := tunnel.AllProxies()
+	topology := make(map[string]ProxyTopologyNode, len(proxies))
+	for name, proxy := range proxies {
+		if proxy == nil {
+			continue
+		}
+		info := proxy.ProxyInfo()
+		node := ProxyTopologyNode{
+			Name:         proxy.Name(),
+			Type:         proxy.Type().String(),
+			DialerProxy:  info.DialerProxy,
+			ProviderName: info.ProviderName,
+		}
+		if group, ok := adapterAs[outboundgroup.ProxyGroup](proxy); ok {
+			node.Now = group.Now()
+			children := group.Proxies()
+			if len(children) > 0 {
+				allNames := make([]string, 0, len(children))
+				for _, child := range children {
+					if child != nil {
+						allNames = append(allNames, child.Name())
+					}
+				}
+				node.All = allNames
+			}
+		}
+		topology[name] = node
+	}
+	return topology
+}
+
 // Proxy.MarshalJSON encodes each node twice, with history the host never reads.
 func proxyView(proxy constant.Proxy) any {
 	node := nodeView{

@@ -1,0 +1,6 @@
+id=flclash_root
+name=FlClash Root Edition
+version=v0.9.5-root.1
+versionCode=90501
+author=dhx323
+description=FlClash Root Native TUN daemon (flclash-rootd + Mihomo FlClashCore, zero VpnService, Netlink policy routing & adaptive delay scheduler).

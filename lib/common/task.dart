@@ -236,24 +236,43 @@ Future<RealProfile> _makeRealProfileTask(MakeRealProfileState data) async {
   rawConfig['keep-alive-interval'] = realPatchConfig.keepAliveInterval;
   rawConfig['keep-alive-idle'] = realPatchConfig.keepAliveIdle;
   rawConfig['disable-keep-alive'] = realPatchConfig.disableKeepAlive;
-  rawConfig['routing-mark'] = realPatchConfig.routingMark;
+  final isAndroidRoot = Platform.isAndroid;
+  if (isAndroidRoot) {
+    // High-bit fwmark (0x20000000) prevents collision with Android netd masks
+    // and enables policy routing rule 9000 to bypass TUN for outbound sockets.
+    rawConfig['routing-mark'] = 536870912;
+  } else {
+    rawConfig['routing-mark'] = realPatchConfig.routingMark;
+  }
   rawConfig.addAll(
     inboundConfigOf(realPatchConfig, authentication: data.authentication),
   );
   rawConfig['find-process-mode'] = realPatchConfig.findProcessMode.name;
   rawConfig['mode'] = realPatchConfig.mode.name;
-  // auto-route is always on, so without auto-detect-interface the core sends
-  // its own outbound back into the TUN unless interface-name binds it, and
-  // interface-name wins over the detected interface anyway. A profile's own
-  // dns-hijack may leave queries to other resolvers unhijacked, so only a
-  // picked key replaces any:53.
-  final tun = {
-    if (rawConfig['tun'] is Map) ...rawConfig['tun'] as Map,
-    'dns-hijack': defaultDnsHijack,
-    ...overrides.tun.overrideJson(overrides.tunOverrideKeys),
-    ...realPatchConfig.tun.coreJson,
-    'auto-detect-interface': true,
-  };
+  // auto-route is always on on desktop; on Android Root Edition, flclash-rootd
+  // owns Netlink policy routing (table 2022) so Mihomo uses Native TUN with
+  // auto-route=false and auto-detect-interface=false without duplicating routes.
+  final tun = isAndroidRoot
+      ? {
+          if (rawConfig['tun'] is Map) ...rawConfig['tun'] as Map,
+          ...overrides.tun.overrideJson(overrides.tunOverrideKeys),
+          ...realPatchConfig.tun.coreJson,
+          'enable': true,
+          'device': 'flclash0',
+          'auto-route': false,
+          'auto-detect-interface': false,
+          'dns-hijack': const ['any:53', 'tcp://any:53'],
+          'inet4-address': const ['172.19.0.1/30'],
+          if (rawConfig['ipv6'] == true)
+            'inet6-address': const ['fdfe:dcba:9876::1/126'],
+        }
+      : {
+          if (rawConfig['tun'] is Map) ...rawConfig['tun'] as Map,
+          'dns-hijack': defaultDnsHijack,
+          ...overrides.tun.overrideJson(overrides.tunOverrideKeys),
+          ...realPatchConfig.tun.coreJson,
+          'auto-detect-interface': true,
+        };
   if (data.bypassPrivateRoute) {
     tun['route-exclude-address'] = [
       if (tun['route-exclude-address'] case final List routes) ...routes,

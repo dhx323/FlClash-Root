@@ -186,6 +186,7 @@ var methodHandlers = map[CoreMethod]methodHandler{
 	coreInitializedMethod: withoutArguments(handleInitialized),
 	coreGCMethod:          action(handleForceGC),
 	coreMemoryMethod:      withoutArguments(handleGetMemoryStats),
+	coreDiagnosticsMethod: withoutArguments(handleGetRuntimeDiagnostics),
 
 	configSetupMethod:    command(handleSetupConfig),
 	configUpdateMethod:   command(updateConfig),
@@ -201,6 +202,7 @@ var methodHandlers = map[CoreMethod]methodHandler{
 	proxyListMethod:       withoutArguments(handleGetProxies),
 	proxySelectMethod:     withArguments(handleChangeProxy),
 	proxyDefinitionMethod: withFallible(handleGetProxyDefinition),
+	proxyTopologyMethod:   withoutArguments(handleGetProxyTopology),
 	proxyTestDelayMethod:  withArguments(handleTestDelay),
 	proxyValidateMethod:   withArguments(handleValidateProxies),
 	proxyConvertMethod:    withFallible(handleConvertProxies),
@@ -226,7 +228,9 @@ var methodHandlers = map[CoreMethod]methodHandler{
 	connectionCloseAllMethod: action(handleCloseConnections),
 	connectionResetMethod:    action(handleResetConnections),
 	dnsClearCacheMethod:      action(handleClearDnsCache),
+	dnsUpdateMethod:          withArguments(handleUpdateSystemDNS),
 	networkChangedMethod:     action(handleNetworkChanged),
+	networkResetMethod:       action(handleResetNetwork),
 
 	logStartMethod:      action(handleStartLog),
 	logStopMethod:       action(handleStopLog),

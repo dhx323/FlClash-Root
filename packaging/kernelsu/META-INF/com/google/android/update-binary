@@ -1,0 +1,17 @@
+#!/sbin/sh
+#################
+# Initialization
+#################
+umask 022
+ui_print() { echo "$1"; }
+OUTFD=$2
+ZIPFILE=$3
+
+if [ -f /data/adb/magisk/util_functions.sh ]; then
+  . /data/adb/magisk/util_functions.sh
+elif [ -f /data/adb/ksu/bin/busybox ]; then
+  ui_print "- Installing under KernelSU"
+fi
+
+mkdir -p /data/adb/modules_update/flclash_root 2>/dev/null || true
+exit 0

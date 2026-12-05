@@ -1,3 +1,7 @@
+#[cfg(any(target_os = "android", test))]
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub mod android;
+#[cfg_attr(target_os = "android", allow(dead_code))]
 pub mod hub;
 #[cfg(target_os = "linux")]
 pub mod linux;

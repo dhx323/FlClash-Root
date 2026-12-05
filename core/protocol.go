@@ -20,6 +20,7 @@ const (
 	coreInitializedMethod CoreMethod = "core.initialized"
 	coreGCMethod          CoreMethod = "core.gc"
 	coreMemoryMethod      CoreMethod = "core.memory"
+	coreDiagnosticsMethod CoreMethod = "core.diagnostics"
 	coreCrashMethod       CoreMethod = "core.crash"
 
 	configSetupMethod    CoreMethod = "config.setup"
@@ -36,6 +37,7 @@ const (
 	proxyListMethod       CoreMethod = "proxy.list"
 	proxySelectMethod     CoreMethod = "proxy.select"
 	proxyDefinitionMethod CoreMethod = "proxy.definition"
+	proxyTopologyMethod   CoreMethod = "proxy.topology"
 	proxyTestDelayMethod  CoreMethod = "proxy.testDelay"
 	proxyValidateMethod   CoreMethod = "proxy.validate"
 	proxyConvertMethod    CoreMethod = "proxy.convert"
@@ -61,7 +63,9 @@ const (
 	connectionCloseAllMethod CoreMethod = "connection.closeAll"
 	connectionResetMethod    CoreMethod = "connection.reset"
 	dnsClearCacheMethod      CoreMethod = "dns.clearCache"
+	dnsUpdateMethod          CoreMethod = "dns.update"
 	networkChangedMethod     CoreMethod = "network.changed"
+	networkResetMethod       CoreMethod = "network.reset"
 
 	logStartMethod      CoreMethod = "log.start"
 	logStopMethod       CoreMethod = "log.stop"
@@ -263,6 +267,29 @@ type TestDelayParams struct {
 	ProxyName string `json:"proxy-name"`
 	TestUrl   string `json:"test-url"`
 	Timeout   int64  `json:"timeout"`
+	Force     bool   `json:"force,omitempty"`
+}
+
+type DnsUpdateParams struct {
+	Servers []string `json:"servers"`
+}
+
+type RuntimeDiagnostics struct {
+	Goroutines      int    `json:"goroutines"`
+	OpenFds         int    `json:"open-fds"`
+	DelayInflight   int64  `json:"delay-inflight"`
+	DelayDedupHits  uint64 `json:"delay-dedup-hits"`
+	DelayCacheHits  uint64 `json:"delay-cache-hits"`
+	DelayTotalCalls uint64 `json:"delay-total-calls"`
+}
+
+type ProxyTopologyNode struct {
+	Name         string   `json:"name"`
+	Type         string   `json:"type"`
+	DialerProxy  string   `json:"dialer-proxy,omitempty"`
+	ProviderName string   `json:"provider-name,omitempty"`
+	Now          string   `json:"now,omitempty"`
+	All          []string `json:"all,omitempty"`
 }
 
 type Delay struct {

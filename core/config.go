@@ -102,7 +102,7 @@ func handleDecryptConfig(params DecryptConfigParams) (string, error) {
 
 // mihomo writes the NTP time with settimeofday, which Android's app seccomp
 // policy answers by killing the process rather than with EPERM.
-var systemTimeWritable = runtime.GOOS != "android"
+var systemTimeWritable = runtime.GOOS != "android" && os.Getenv("FLCLASH_ANDROID_ROOT") != "1"
 
 func loadConfig(path string) (*config.Config, error) {
 	buf, err := os.ReadFile(path)
@@ -167,8 +167,11 @@ func applyConfig(params *SetupParams) error {
 	updateListeners(cfg)
 	// After the listeners: a probe sent while the TUN is rebuilt carries the
 	// older epoch, and its failure goes with it.
+	invalidateDelayCache()
 	bumpRouteEpoch()
 	reconcileGeoUpdater()
+	reclaimPathNow(runningConfigPath())
+	scheduleReclaimOwnership()
 	scheduleLoadMemoryRelease()
 	if err != nil {
 		// The host tells this apart from a call that failed: the default config runs.

@@ -16,7 +16,6 @@ import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Uri
-import android.net.VpnService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -716,21 +715,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     fun prepareVpn(needPrepare: Boolean, callback: (Boolean) -> Unit) = onMainThread {
         vpnPrepareCallback.replace(callback, supersededValue = false)
-        if (!needPrepare) {
-            invokeVpnPrepareCallback(true)
-            return@onMainThread
-        }
-        val intent = VpnService.prepare(GlobalState.application)
-        if (intent != null) {
-            val activity = activity
-            if (activity == null) {
-                invokeVpnPrepareCallback(false)
-            } else {
-                @Suppress("DEPRECATION")
-                activity.startActivityForResult(intent, VPN_PERMISSION_REQUEST_CODE)
-            }
-            return@onMainThread
-        }
+        // Root Native TUN manages /dev/tun via flclash-rootd without VpnService.
         invokeVpnPrepareCallback(true)
     }
 

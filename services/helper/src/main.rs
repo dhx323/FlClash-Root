@@ -1,11 +1,13 @@
 #[cfg(not(any(
     all(feature = "windows-service", target_os = "windows"),
-    target_os = "linux"
+    target_os = "linux",
+    target_os = "android"
 )))]
 use crate::service::hub::run_service;
 #[cfg(not(any(
     all(feature = "windows-service", target_os = "windows"),
-    target_os = "linux"
+    target_os = "linux",
+    target_os = "android"
 )))]
 use tokio::runtime::Runtime;
 
@@ -21,9 +23,15 @@ pub fn main() -> anyhow::Result<()> {
     service::linux::main()
 }
 
+#[cfg(target_os = "android")]
+pub fn main() -> anyhow::Result<()> {
+    service::android::main()
+}
+
 #[cfg(not(any(
     all(feature = "windows-service", target_os = "windows"),
-    target_os = "linux"
+    target_os = "linux",
+    target_os = "android"
 )))]
 fn main() {
     if let Ok(rt) = Runtime::new() {

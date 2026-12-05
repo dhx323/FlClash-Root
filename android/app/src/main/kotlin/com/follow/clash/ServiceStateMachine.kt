@@ -1,9 +1,9 @@
 package com.follow.clash
 
 import com.follow.clash.common.RunIntentArbiter
+import com.follow.clash.models.NotificationParams
 import com.follow.clash.models.SharedState
-import com.follow.clash.service.models.NotificationParams
-import com.follow.clash.service.models.VpnOptions
+import com.follow.clash.models.VpnOptions
 import com.google.gson.Gson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred

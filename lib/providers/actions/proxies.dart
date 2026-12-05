@@ -221,6 +221,14 @@ class ProxiesAction extends _$ProxiesAction {
     }
     // After the reset, which closes the probes out through the tunnel too.
     ref.read(routeTrackerProvider.notifier).markPicked();
+    if (system.isAndroid) {
+      unawaited(
+        rootHelperClient.syncState(
+          selectedGroup: groupName,
+          selectedProxy: proxyName,
+        ),
+      );
+    }
   }
 
   Future<void> updateProvider(

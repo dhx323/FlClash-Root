@@ -4,6 +4,7 @@ package dns
 
 import (
 	"net"
+	"sync/atomic"
 	"time"
 
 	"github.com/metacubex/mihomo/component/resolver"
@@ -12,7 +13,43 @@ import (
 	"golang.org/x/exp/slices"
 )
 
+var dynamicSystemDNS atomic.Pointer[[]dnsClient]
+
+func FlushCacheWithDefaultResolver() {
+	resolver.ClearCache()
+	resolver.ResetConnection()
+}
+
+func UpdateSystemDNS(addr []string) {
+	if len(addr) == 0 {
+		dynamicSystemDNS.Store(nil)
+		return
+	}
+
+	ns := make([]NameServer, 0, len(addr))
+	for _, d := range addr {
+		if d == "" {
+			continue
+		}
+		ns = append(ns, NameServer{Addr: d})
+	}
+	if len(ns) == 0 {
+		dynamicSystemDNS.Store(nil)
+		return
+	}
+
+	clients := transform(ns, nil)
+	if len(clients) == 0 {
+		dynamicSystemDNS.Store(nil)
+		return
+	}
+	dynamicSystemDNS.Store(&clients)
+}
+
 func (c *systemClient) getDnsClients() ([]dnsClient, error) {
+	if override := dynamicSystemDNS.Load(); override != nil && len(*override) > 0 {
+		return *override, nil
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	var err error
@@ -70,4 +107,10 @@ func (c *systemClient) getDnsClients() ([]dnsClient, error) {
 	return nil, err
 }
 
-func (c *systemClient) ResetConnection() {}
+func (c *systemClient) ResetConnection() {
+	if override := dynamicSystemDNS.Load(); override != nil {
+		for _, r := range *override {
+			r.ResetConnection()
+		}
+	}
+}

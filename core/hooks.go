@@ -18,7 +18,11 @@ import (
 func init() {
 	mihomoHttp.TLSConfigHook = relaxCertVerify
 	adapter.UrlTestHook = func(url string, name string, delay uint16, timedOut bool) {
-		sendMessage(DelayMessage, &Delay{Url: url, Name: name, Value: delayValue(delay, timedOut)})
+		val := delayValue(delay, timedOut)
+		if val > 0 {
+			recordDelayObservation(name, url, val)
+		}
+		sendMessage(DelayMessage, &Delay{Url: url, Name: name, Value: val})
 	}
 	statistic.DefaultRequestNotify = func(c statistic.Tracker) {
 		notifyProbeRoute(c)

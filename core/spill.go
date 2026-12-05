@@ -70,7 +70,7 @@ func writeSpilledResponse(data []byte) (path string, err error) {
 	if err := file.Close(); err != nil {
 		return "", err
 	}
-	scheduleReclaimOwnership()
+	reclaimPathNow(path)
 	return path, nil
 }
 

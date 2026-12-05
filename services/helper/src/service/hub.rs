@@ -6,12 +6,14 @@ use std::convert::Infallible;
 use std::fs::{File, OpenOptions};
 #[cfg(all(
     not(all(feature = "windows-service", target_os = "windows")),
-    not(target_os = "linux")
+    not(target_os = "linux"),
+    not(target_os = "android")
 ))]
 use std::future::pending;
 #[cfg(not(any(
     all(feature = "windows-service", target_os = "windows"),
-    target_os = "linux"
+    target_os = "linux",
+    target_os = "android"
 )))]
 use std::future::Future;
 use std::io::{BufRead, Error, Read};
@@ -39,7 +41,8 @@ use windows_sys::Win32::System::JobObjects::{
 
 #[cfg(not(any(
     all(feature = "windows-service", target_os = "windows"),
-    target_os = "linux"
+    target_os = "linux",
+    target_os = "android"
 )))]
 const LISTEN_PORT: u16 = 47890;
 #[cfg(not(target_os = "linux"))]
@@ -53,7 +56,7 @@ const PROTOCOL_VERSION_HEADER: &str = "x-flclash-helper-protocol";
 const PROTOCOL_VERSION: &str = "8";
 #[cfg(not(windows))]
 const PROTOCOL_VERSION: &str = "6";
-const EXPECTED_CORE_SHA256: &str = env!("CORE_SHA256");
+pub(super) const EXPECTED_CORE_SHA256: &str = env!("CORE_SHA256");
 const LOG_CAPACITY: usize = 100;
 const MAX_REQUEST_BODY_BYTES: u64 = 4096;
 const CORE_EXIT_TIMEOUT: Duration = Duration::from_millis(1500);
@@ -289,7 +292,7 @@ fn open_core(path: &Path) -> Result<File, Error> {
     options.open(path)
 }
 
-fn sha256_file(file: &mut File) -> Result<String, Error> {
+pub(super) fn sha256_file(file: &mut File) -> Result<String, Error> {
     let mut hasher = Sha256::new();
     let mut buffer = [0; 4096];
 
@@ -832,7 +835,8 @@ pub(super) fn release_managed_core_on_shutdown() {
 
 #[cfg(all(
     not(all(feature = "windows-service", target_os = "windows")),
-    not(target_os = "linux")
+    not(target_os = "linux"),
+    not(target_os = "android")
 ))]
 pub async fn run_service() -> anyhow::Result<()> {
     run_service_until(pending(), || Ok(())).await
@@ -840,7 +844,8 @@ pub async fn run_service() -> anyhow::Result<()> {
 
 #[cfg(not(any(
     all(feature = "windows-service", target_os = "windows"),
-    target_os = "linux"
+    target_os = "linux",
+    target_os = "android"
 )))]
 async fn run_service_until<F, S>(shutdown: F, on_started: S) -> anyhow::Result<()>
 where

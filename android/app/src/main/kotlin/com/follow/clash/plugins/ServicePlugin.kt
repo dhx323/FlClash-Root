@@ -3,17 +3,12 @@ package com.follow.clash.plugins
 import com.follow.clash.ServiceController
 import com.follow.clash.ServiceState
 import com.follow.clash.StartFailure
-import com.follow.clash.common.Components
-import com.follow.clash.common.GlobalState
-import com.follow.clash.core.Core
 import com.follow.clash.models.SharedState
-import com.follow.clash.service.NetworkObserver
 import com.google.gson.Gson
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import io.flutter.plugin.common.StandardMethodCodec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,21 +25,10 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        // The main thread is also Flutter's UI thread, where "init" would load it.
-        scope.launch {
-            runCatching { Core.load() }
-                .onFailure { error -> GlobalState.log("Unable to load the Core: $error") }
-        }
         messenger = binding.binaryMessenger
         channel = MethodChannel(messenger, SERVICE_CHANNEL)
         channel.setMethodCallHandler(this)
-        // Serial: watchRoute keeps the latest intent by the order calls reach the Core.
-        coreChannel = MethodChannel(
-            messenger,
-            CORE_CHANNEL,
-            StandardMethodCodec.INSTANCE,
-            messenger.makeBackgroundTaskQueue(),
-        )
+        coreChannel = MethodChannel(messenger, CORE_CHANNEL)
         coreChannel.setMethodCallHandler(::onCoreMethodCall)
     }
 
@@ -52,13 +36,12 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         channel.setMethodCallHandler(null)
         coreChannel.setMethodCallHandler(null)
         scope.cancel()
-        ServiceController.setEventListener(null)
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "init" -> initialize(result)
-            "shutdown" -> shutdown(result)
+            "init" -> result.success("")
+            "shutdown" -> result.success(true)
             "getRunTime" -> getRunTime(result)
             "syncState" -> syncState(call, result)
             "start" -> start(call, result)
@@ -68,40 +51,13 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     }
 
     private fun onCoreMethodCall(call: MethodCall, result: MethodChannel.Result) {
-        when (call.method) {
-            "invokeMethod" -> invokeMethod(call, result)
-            else -> result.notImplemented()
-        }
-    }
-
-    private fun initialize(result: MethodChannel.Result) {
-        NetworkObserver.start()
-        ServiceController.setEventListener(::sendEvent)
-            .onSuccess { result.success("") }
-            .onFailure { error -> result.success(error.message.orEmpty()) }
-    }
-
-    private fun shutdown(result: MethodChannel.Result) {
-        ServiceController.setEventListener(null)
-        result.success(true)
-    }
-
-    private fun invokeMethod(call: MethodCall, result: MethodChannel.Result) {
-        val data = call.arguments as? String
-        if (data == null) {
-            result.error("INVALID_ARGUMENT", "Method call payload must be a string", null)
-            return
-        }
-        ServiceController.invokeMethod(data) { response ->
-            result.success(response)
-        }.onFailure { error ->
-            result.error("CORE_ERROR", error.message, null)
-        }
+        result.error("UNSUPPORTED", "Root Edition uses loopback RPC transport", null)
     }
 
     private fun getRunTime(result: MethodChannel.Result) {
         scope.launch {
-            result.success(ServiceState.awaitRunTime())
+            val runtime = ServiceController.refreshRuntime()
+            result.success(runtime?.startedAtMillis ?: 0L)
         }
     }
 
@@ -132,7 +88,6 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         result.success(true)
     }
 
-    // Read on the platform thread, where start and stop arrive: revision and intent are one instant.
     internal fun notifyStopped(failure: StartFailure?) {
         scope.launch(Dispatchers.Main) {
             if (!ServiceState.isRunRequested) {
@@ -144,15 +99,8 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         }
     }
 
-    private fun sendEvent(value: ByteArray) {
-        val message = StandardMethodCodec.INSTANCE.encodeMethodCall(MethodCall("event", value))
-        scope.launch(Dispatchers.Main) {
-            messenger.send(SERVICE_CHANNEL, message)
-        }
-    }
-
-    private companion object {
-        val SERVICE_CHANNEL = "${Components.PACKAGE_NAME}/service"
-        val CORE_CHANNEL = "${Components.PACKAGE_NAME}/core"
+    companion object {
+        private const val SERVICE_CHANNEL = "${com.follow.clash.common.Components.PACKAGE_NAME}/service"
+        private const val CORE_CHANNEL = "${com.follow.clash.common.Components.PACKAGE_NAME}/core"
     }
 }

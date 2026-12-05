@@ -42,11 +42,14 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
           await preferences.saveShareState(next);
         }, duration: const Duration(seconds: 1));
         if (prev?.needSyncSharedState != next.needSyncSharedState) {
-          service?.syncState(next.needSyncSharedState);
+          if (rootCoreService case final rootService?) {
+            unawaited(
+              rootHelperClient.syncState(tun: rootService.buildTunRouteSpec()),
+            );
+          }
         }
       }
     });
-    service?.addListener(this);
     app?.onPackagesChanged = _reloadPackages;
   }
 

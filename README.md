@@ -17,6 +17,14 @@ A multi-platform proxy client based on ClashMeta. Simple to use, open source and
 
 </div>
 
+## FlClash Root Edition
+
+This Android ARM64 edition pairs a FlClash APK with a KernelSU module for native TUN routing. Download the APK and module ZIP from [FlClash Root Edition Releases](https://github.com/dhx323/FlClash-Root/releases). On a rooted ARM64 device with KernelSU, install the APK, install the ZIP in the manager, then reboot to load the module.
+
+FlClash Root Edition is based on [FlClash v0.9.5](https://github.com/chen08209/FlClash/tree/deba70d8). Thanks to [chen08209](https://github.com/chen08209) and all FlClash contributors for creating and maintaining the original project.
+
+Build both Root Edition artifacts from the repository root with `bash scripts/build_all.sh`.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="snapshots/preview-dark.png">

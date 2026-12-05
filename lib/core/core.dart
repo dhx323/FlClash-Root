@@ -4,4 +4,8 @@ export 'desktop/model.dart';
 export 'event.dart';
 export 'lib.dart';
 export 'method.dart';
+export 'root/root_helper_client.dart';
+export 'root/root_ipc_config.dart';
+export 'root/root_state.dart';
+export 'root_service.dart';
 export 'service.dart';

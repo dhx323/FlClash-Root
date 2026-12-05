@@ -171,7 +171,19 @@ class SetupAction extends _$SetupAction {
   }
 
   @protected
-  Future<DateTime?> serviceStartTime() async => service?.getRunTime();
+  Future<DateTime?> serviceStartTime() async {
+    if (system.isAndroid) {
+      final status = await rootHelperClient.getStatus();
+      if (status != null &&
+          status.coreRunning &&
+          status.tunActive &&
+          status.startedAtMs > 0) {
+        return DateTime.fromMillisecondsSinceEpoch(status.startedAtMs);
+      }
+      return null;
+    }
+    return service?.getRunTime();
+  }
 
   Future<void> initStatus() async {
     if (_initialRun == null) {
@@ -413,7 +425,49 @@ class SetupAction extends _$SetupAction {
           options: ref.read(coreOptionsProvider),
         ),
       );
+      if (system.isAndroid) {
+        await _syncAndroidRootState(
+          syncRoutesOnRunning: true,
+          tunEnabled: patchConfig.tun.enable,
+        );
+      }
     });
+  }
+
+  Future<void> _syncAndroidRootState({
+    bool syncRoutesOnRunning = false,
+    bool tunEnabled = false,
+  }) async {
+    final rootService = rootCoreService;
+    if (rootService == null) {
+      return;
+    }
+    final spec = rootService.buildTunRouteSpec();
+    final homeDir = await appPath.homeDirPath;
+    final configPath = await appPath.configFilePath;
+    final syncFuture = rootHelperClient.syncState(
+      homeDir: homeDir,
+      configPath: configPath,
+      sdkVersion: ref.read(versionProvider),
+      tun: spec,
+      selectedMap: ref.read(selectedMapProvider),
+    );
+    if (!syncRoutesOnRunning) {
+      unawaited(syncFuture);
+      return;
+    }
+    await syncFuture;
+    final isRunning =
+        ref.read(runTimeProvider) != null ||
+        (await rootHelperClient.getStatus())?.tunActive == true;
+    if (!isRunning) {
+      return;
+    }
+    if (tunEnabled) {
+      await rootHelperClient.applyTunRoutes(spec);
+    } else {
+      await rootHelperClient.stopTun();
+    }
   }
 
   @protected
@@ -935,6 +989,7 @@ class SetupAction extends _$SetupAction {
         _appliedInputs = inputs;
         if (system.isAndroid) {
           await preferences.saveAppliedConfigMd5(yamlMd5);
+          await _syncAndroidRootState();
         }
         await onUpdated?.call();
       },

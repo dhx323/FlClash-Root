@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -15,7 +16,18 @@ const (
 	delayTestConcurrency    = 50
 	defaultTestURL          = "https://www.gstatic.com/generate_204"
 	defaultDelayTestTimeout = 5 * time.Second
+	delayCoalesceWindow     = 4 * time.Second
 )
+
+type delayFlight struct {
+	done   chan struct{}
+	result *Delay
+}
+
+type delayCacheEntry struct {
+	value      int32
+	recordedAt time.Time
+}
 
 var (
 	delayTestSlots     = make(slots, delayTestConcurrency)
@@ -23,6 +35,15 @@ var (
 
 	testURL                 atomic.Pointer[string]
 	missingDelayTestProxyAt atomic.Int64
+
+	delayFlightMu      sync.Mutex
+	delayFlights       = map[string]*delayFlight{}
+	delayCacheMu       sync.RWMutex
+	delayCache         = map[string]delayCacheEntry{}
+	delayInflightCount atomic.Int64
+	delayDedupHits     atomic.Uint64
+	delayCacheHits     atomic.Uint64
+	delayTotalCalls    atomic.Uint64
 )
 
 func setTestURL(url string) {
@@ -56,6 +77,41 @@ func delayValue(delay uint16, timedOut bool) int32 {
 	}
 }
 
+func delayKey(proxyName, url string) string {
+	return proxyName + "\x00" + url
+}
+
+func recordDelayObservation(proxyName, url string, value int32) {
+	if value <= 0 || proxyName == "" || url == "" {
+		return
+	}
+	delayCacheMu.Lock()
+	delayCache[delayKey(proxyName, url)] = delayCacheEntry{
+		value:      value,
+		recordedAt: time.Now(),
+	}
+	delayCacheMu.Unlock()
+}
+
+func lookupFreshDelay(proxyName, url string) (int32, bool) {
+	delayCacheMu.RLock()
+	entry, ok := delayCache[delayKey(proxyName, url)]
+	delayCacheMu.RUnlock()
+	if !ok {
+		return 0, false
+	}
+	if time.Since(entry.recordedAt) > delayCoalesceWindow {
+		return 0, false
+	}
+	return entry.value, true
+}
+
+func invalidateDelayCache() {
+	delayCacheMu.Lock()
+	clear(delayCache)
+	delayCacheMu.Unlock()
+}
+
 // A name the tunnel does not know is what an apply that fell back to the
 // default config looks like: every node of the profile fails its test. Say so
 // once a second, not once per node, so the log names the real failure.
@@ -73,6 +129,7 @@ func reportMissingDelayTestProxy(name string) {
 
 // A nil answer means the test never got a slot, which says nothing about the proxy.
 func handleTestDelay(params *TestDelayParams) *Delay {
+	delayTotalCalls.Add(1)
 	url := params.TestUrl
 	if url == "" {
 		url = currentTestURL()
@@ -84,6 +141,43 @@ func handleTestDelay(params *TestDelayParams) *Delay {
 		reportMissingDelayTestProxy(params.ProxyName)
 		return result
 	}
+
+	if !params.Force {
+		if fresh, ok := lookupFreshDelay(proxy.Name(), url); ok {
+			delayCacheHits.Add(1)
+			result.Value = fresh
+			return result
+		}
+	}
+
+	key := delayKey(proxy.Name(), url)
+	delayFlightMu.Lock()
+	if existing, ok := delayFlights[key]; ok {
+		delayFlightMu.Unlock()
+		delayDedupHits.Add(1)
+		<-existing.done
+		if existing.result == nil {
+			return nil
+		}
+		copied := *existing.result
+		return &copied
+	}
+	flight := &delayFlight{done: make(chan struct{})}
+	delayFlights[key] = flight
+	delayInflightCount.Add(1)
+	delayFlightMu.Unlock()
+
+	var probeResult *Delay
+	defer func() {
+		flight.result = probeResult
+		close(flight.done)
+		delayFlightMu.Lock()
+		if delayFlights[key] == flight {
+			delete(delayFlights, key)
+		}
+		delayFlightMu.Unlock()
+		delayInflightCount.Add(-1)
+	}()
 
 	timeout, configured := configuredTestTimeout(proxy.Name(), url)
 	if !configured {
@@ -101,7 +195,11 @@ func handleTestDelay(params *TestDelayParams) *Delay {
 		delay = 0
 	}
 	result.Value = delayValue(delay, ctx.Err() != nil)
-	return result
+	if result.Value > 0 {
+		recordDelayObservation(proxy.Name(), url, result.Value)
+	}
+	probeResult = result
+	return probeResult
 }
 
 type testTimeoutProvider interface {
