@@ -50,16 +50,20 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-37'
+          log-accepted-android-sdk-licenses: false
+
       - uses: nttld/setup-ndk@v1
         id: ndk
         with:
           ndk-version: r28c
           link-to-sdk: true
 
-      - name: Install Android SDK and Rust target
-        run: |
-          sdkmanager 'platforms;android-37'
-          rustup target add aarch64-linux-android
+      - name: Install Rust Android target
+        run: rustup target add aarch64-linux-android
 
       - name: Test the Go core
         working-directory: core
