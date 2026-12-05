@@ -1,10 +1,10 @@
 package com.follow.clash
 
 import com.follow.clash.common.AccessControlMode
+import com.follow.clash.models.AccessControlProps
+import com.follow.clash.models.NotificationParams
 import com.follow.clash.models.SharedState
-import com.follow.clash.service.models.AccessControlProps
-import com.follow.clash.service.models.NotificationParams
-import com.follow.clash.service.models.VpnOptions
+import com.follow.clash.models.VpnOptions
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import kotlinx.coroutines.CoroutineScope

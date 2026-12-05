@@ -96,7 +96,7 @@ class SharedStateTest {
         val state = gson.fromJson("{}", SharedState::class.java)
 
         assertNotNull(state)
-        assertEquals("Starting VPN...", state.startTip)
+        assertEquals("Starting Root TUN...", state.startTip)
         assertEquals("FlClash", state.currentProfileName)
         assertNull(state.vpnOptions)
         assertNull(state.setupParams)
@@ -108,7 +108,7 @@ class SharedStateTest {
 
         assertEquals("Work", state.currentProfileName)
         assertEquals("Stop", state.stopText)
-        assertEquals("Stopping VPN...", state.stopTip)
+        assertEquals("Stopping Root TUN...", state.stopTip)
     }
 
     @Test
